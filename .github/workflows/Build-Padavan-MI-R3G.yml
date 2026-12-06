@@ -99,6 +99,35 @@ jobs:
           fi
 
           sudo ./clear_tree
+          for tp in /opt/rt-n56u/trunk/user/msd_lite/**/threadpool.c /opt/rt-n56u/trunk/user/msd_lite/*/*/src/liblcb/src/threadpool/threadpool.c; do
+            if [ -f "$tp" ] && ! grep -q "SYS_pidfd_open" "$tp"; then
+              python3 - "$tp" <<'PY'
+          import sys
+          path = sys.argv[1]
+          with open(path, "r", encoding="utf-8", errors="ignore") as f:
+              src = f.read()
+          
+          header = """#include <errno.h>
+          #include <sys/syscall.h>
+          #ifndef SYS_pidfd_open
+          #if defined(__mips__)
+          #define SYS_pidfd_open 434
+          #else
+          #define SYS_pidfd_open -1
+          #endif
+          #endif
+          """
+          src = header + src
+          src = src.replace(
+              "return syscall(SYS_pidfd_open, pid, flags);",
+              "if (SYS_pidfd_open < 0) { errno = ENOSYS; return -1; }\n  return syscall(SYS_pidfd_open, pid, flags);"
+          )
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(src)
+          print("Patched:", path)
+          PY
+            fi
+          done
           sudo ./build_firmware_modify $TNAME 0
           sudo mv -f images/*.trx /opt/images/
 
