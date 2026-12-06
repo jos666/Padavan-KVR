@@ -36,6 +36,9 @@ jobs:
       env:
         KERNEL: 3.4
       run: |
+        if [ -d /opt/rt-n56u ];then
+          rm -rf /opt/rt-n56u
+        fi
         git clone --depth=1 https://github.com/fightroad/Padavan-KVR.git /opt/rt-n56u
         cd /opt/rt-n56u/toolchain-mipsel
         sh dl_toolchain.sh
