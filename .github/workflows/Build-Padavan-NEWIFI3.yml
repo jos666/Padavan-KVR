@@ -44,7 +44,7 @@ jobs:
       run: |
         mkdir -p ${{ env.WORK_DIR }}/toolchain-mipsel
         cd ${{ env.WORK_DIR }}/toolchain-mipsel
-        
+        ls
         echo "Checking for downloader script..."
         ls -lh dl_toolchain.sh || echo "Script not listed."
 
