@@ -13,10 +13,7 @@ jobs:
       image: ghcr.io/biaogo94/cleanpadavan-newifi3/padavan-builder:latest
       options: --user root
 
-    steps:
-    - name: Checkout
-      uses: actions/checkout@master
-      
+    steps:  
     - name: Initialize Environment Variables
       id: init
       run: |
