@@ -100,33 +100,42 @@ jobs:
 
           sudo ./clear_tree
           
-          TARGET_TP="/opt/rt-n56u/trunk/user/msd_lite/msd_lite/src/liblcb/src/threadpool/threadpool.c"
-          if [ -f "$TARGET_TP" ]; then
-            python3 - "$TARGET_TP" <<'PY'
-          import sys
-          p = sys.argv[1]
-          with open(p, "r", encoding="utf-8", errors="ignore") as f:
-              s = f.read()
+          TP="/opt/rt-n56u/trunk/user/msd_lite/msd_lite/src/liblcb/src/threadpool/threadpool.c"
+          if [ -f "$TP" ]; then
+            python3 - "$TP" <<'PY'
+          import re, sys
           
-          patch = """#include <errno.h>
-          #include <sys/syscall.h>
-          #ifndef SYS_pidfd_open
-          #if defined(__mips__)
-          #define SYS_pidfd_open 434
-          #else
-          #define SYS_pidfd_open -1
-          #endif
-          #endif
-          """
-          if "#ifndef SYS_pidfd_open" not in s:
-              s = patch + s
-          s = s.replace(
-              "return syscall(SYS_pidfd_open, pid, flags);",
-              "if (SYS_pidfd_open < 0) { errno = ENOSYS; return -1; }\n  return syscall(SYS_pidfd_open, pid, flags);"
+          path = sys.argv[1]
+          with open(path, "r", encoding="utf-8", errors="ignore") as f:
+              src = f.read()
+          
+          if "#include <errno.h>" not in src:
+              src = "#include <errno.h>\n" + src
+          
+          pattern = re.compile(
+              r"(?:static\s+)?int\s+pidfd_open\s*\([^)]*\)\s*\{[^}]*SYS_pidfd_open[^}]*\}",
+              re.S,
           )
-          with open(p, "w", encoding="utf-8") as f:
-              f.write(s)
-          print("Patched threadpool.c")
+          replacement = """static int pidfd_open(pid_t pid, unsigned int flags) {
+          \t(void)pid;
+          \t(void)flags;
+          \terrno = ENOSYS;
+          \treturn -1;
+          }"""
+          
+          new_src, count = pattern.subn(replacement, src, count=1)
+          if count == 0 and "SYS_pidfd_open" in src:
+              new_src = re.sub(
+                  r"return\s+syscall\s*\(\s*SYS_pidfd_open\s*,[^;]*\);",
+                  "errno = ENOSYS; return -1;",
+                  src,
+              )
+              count = 1 if new_src != src else 0
+          
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(new_src)
+          
+          print(f"Updated {path}, count={count}")
           PY
           fi
 
