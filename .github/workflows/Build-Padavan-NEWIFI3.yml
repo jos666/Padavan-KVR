@@ -22,26 +22,22 @@ jobs:
       run: |
         INPUT_VER="${{ github.event.inputs.target_version }}"
         echo "User Input: $INPUT_VER"
-
-        case "$INPUT_VER" in
-          *"4.4"*)
-            echo "✅ Mode: Kernel 4.4 (MeIsReallyBa)"
-            echo "KERNEL_VER=4.4" >> $GITHUB_ENV
-            echo "REPO_URL=https://github.com/MeIsReallyBa/padavan-4.4.git" >> $GITHUB_ENV
-            echo "REPO_BRANCH=main" >> $GITHUB_ENV
-            echo "TARGET_PROFILE=NEWIFI" >> $GITHUB_ENV
-            ;;
-          *)
-            echo "☑️ Mode: Kernel 3.4 (Hanwckf)"
-            echo "KERNEL_VER=3.4" >> $GITHUB_ENV
-            echo "REPO_URL=https://github.com/fightroad/Padavan-KVR.git" >> $GITHUB_ENV
-            echo "REPO_BRANCH=master" >> $GITHUB_ENV
-            echo "TARGET_PROFILE=NEWIFI3" >> $GITHUB_ENV
-            ;;
-        esac
+        echo "☑️ Mode: Kernel 3.4 (Hanwckf)"
+        echo "KERNEL_VER=3.4" >> $GITHUB_ENV
+        echo "REPO_URL=https://github.com/fightroad/Padavan-KVR.git" >> $GITHUB_ENV
+        echo "REPO_BRANCH=master" >> $GITHUB_ENV
+        echo "TARGET_PROFILE=NEWIFI3" >> $GITHUB_ENV
         
         echo "BUILD_DATE=$(date +%Y%m%d)" >> $GITHUB_ENV
         echo "WORK_DIR=${{ github.workspace }}/padavan" >> $GITHUB_ENV
+    # [优化] 缓存 Key 改用纯文本版本号，更稳健
+    - name: Cache Toolchain
+      id: cache-toolchain
+      uses: actions/cache@v4
+      with:
+        path: ${{ env.WORK_DIR }}/toolchain-mipsel
+        key: pkg-toolchain-${{ env.KERNEL_VER }}
+        
     # [逻辑完善] 优先使用自带脚本，自带脚本不存在才手动下载
     - name: Prepare Toolchain
       if: steps.cache-toolchain.outputs.cache-hit != 'true'
@@ -69,13 +65,7 @@ jobs:
             fi
         fi
 
-    # [优化] 缓存 Key 改用纯文本版本号，更稳健
-    - name: Cache Toolchain
-      id: cache-toolchain
-      uses: actions/cache@v4
-      with:
-        path: ${{ env.WORK_DIR }}/toolchain-mipsel
-        key: pkg-toolchain-${{ env.KERNEL_VER }}
+
 
     - name: Link Toolchain
       run: |
