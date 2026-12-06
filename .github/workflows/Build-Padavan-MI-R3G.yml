@@ -92,22 +92,23 @@ jobs:
           # echo "CONFIG_FIRMWARE_INCLUDE_SOFTETHERVPN_CLIENT=y" >> .config
           # echo "CONFIG_FIRMWARE_INCLUDE_SOFTETHERVPN_CMD=y" >> .config
 
-          THREADPOOL_C="/opt/rt-n56u/trunk/user/msd_lite/msd_lite/src/liblcb/src/threadpool/threadpool.c"
-          if [ -f "$THREADPOOL_C" ] && ! grep -q "SYS_pidfd_open" "$THREADPOOL_C"; then
-            sed -i '1i #include <errno.h>\n#include <sys/syscall.h>\n#ifndef SYS_pidfd_open\n#define SYS_pidfd_open -1\n#endif' "$THREADPOOL_C"
-            sed -i 's/return syscall(SYS_pidfd_open, pid, flags);/if (SYS_pidfd_open < 0) { errno = ENOSYS; return -1; }\n  return syscall(SYS_pidfd_open, pid, flags);/' "$THREADPOOL_C"
-          fi
+          # THREADPOOL_C="/opt/rt-n56u/trunk/user/msd_lite/msd_lite/src/liblcb/src/threadpool/threadpool.c"
+          # if [ -f "$THREADPOOL_C" ] && ! grep -q "SYS_pidfd_open" "$THREADPOOL_C"; then
+          #   sed -i '1i #include <errno.h>\n#include <sys/syscall.h>\n#ifndef SYS_pidfd_open\n#define SYS_pidfd_open -1\n#endif' "$THREADPOOL_C"
+          #   sed -i 's/return syscall(SYS_pidfd_open, pid, flags);/if (SYS_pidfd_open < 0) { errno = ENOSYS; return -1; }\n  return syscall(SYS_pidfd_open, pid, flags);/' "$THREADPOOL_C"
+          # fi
 
           sudo ./clear_tree
-          for tp in /opt/rt-n56u/trunk/user/msd_lite/**/threadpool.c /opt/rt-n56u/trunk/user/msd_lite/*/*/src/liblcb/src/threadpool/threadpool.c; do
-            if [ -f "$tp" ] && ! grep -q "SYS_pidfd_open" "$tp"; then
-              python3 - "$tp" <<'PY'
-          import sys
-          path = sys.argv[1]
-          with open(path, "r", encoding="utf-8", errors="ignore") as f:
-              src = f.read()
           
-          header = """#include <errno.h>
+          TARGET_TP="/opt/rt-n56u/trunk/user/msd_lite/msd_lite/src/liblcb/src/threadpool/threadpool.c"
+          if [ -f "$TARGET_TP" ]; then
+            python3 - "$TARGET_TP" <<'PY'
+          import sys
+          p = sys.argv[1]
+          with open(p, "r", encoding="utf-8", errors="ignore") as f:
+              s = f.read()
+          
+          patch = """#include <errno.h>
           #include <sys/syscall.h>
           #ifndef SYS_pidfd_open
           #if defined(__mips__)
@@ -117,17 +118,19 @@ jobs:
           #endif
           #endif
           """
-          src = header + src
-          src = src.replace(
+          if "#ifndef SYS_pidfd_open" not in s:
+              s = patch + s
+          s = s.replace(
               "return syscall(SYS_pidfd_open, pid, flags);",
               "if (SYS_pidfd_open < 0) { errno = ENOSYS; return -1; }\n  return syscall(SYS_pidfd_open, pid, flags);"
           )
-          with open(path, "w", encoding="utf-8") as f:
-              f.write(src)
-          print("Patched:", path)
+          with open(p, "w", encoding="utf-8") as f:
+              f.write(s)
+          print("Patched threadpool.c")
           PY
-            fi
-          done
+          fi
+
+
           sudo ./build_firmware_modify $TNAME 0
           sudo mv -f images/*.trx /opt/images/
 
